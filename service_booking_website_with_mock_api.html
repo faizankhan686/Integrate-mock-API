@@ -1,0 +1,1248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SwiftBook — Simulated Service Booking & Mock API</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Smooth custom scrollbar for API console */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.25s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-wrap items-center justify-between py-3 gap-3">
+        <!-- Brand Logo -->
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900">SwiftBook</h1>
+              <span class="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-full">Mock API</span>
+            </div>
+            <p class="text-[11px] text-slate-500 hidden sm:block">Simulated Home Service Booking • IST (INR)</p>
+          </div>
+        </div>
+
+        <!-- Global Controls -->
+        <div class="flex items-center gap-3 sm:gap-4">
+          <!-- Simulate 500 Error Toggle -->
+          <label class="flex items-center gap-2 cursor-pointer select-none bg-slate-100 hover:bg-slate-200/70 transition px-3 py-1.5 rounded-lg border border-slate-200">
+            <div class="relative">
+              <input type="checkbox" id="simulate-error-toggle" class="sr-only peer">
+              <div class="w-9 h-5 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-rose-600"></div>
+            </div>
+            <span class="text-xs font-medium text-slate-700">Simulate 500 Error</span>
+          </label>
+
+          <!-- Console Toggle Button -->
+          <button id="toggle-console-btn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-900 text-white hover:bg-slate-800 transition shadow-sm">
+            <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+            </svg>
+            <span class="hidden sm:inline">API Console</span>
+            <span id="console-count-badge" class="ml-0.5 px-1.5 py-0.2 bg-slate-700 text-emerald-300 rounded text-[10px] font-mono">0</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav class="flex space-x-1 overflow-x-auto -mb-px" aria-label="Tabs">
+        <button data-tab="services" class="tab-btn whitespace-nowrap px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-indigo-600 text-indigo-600 transition">
+          Services & Book
+        </button>
+        <button data-tab="bookings" class="tab-btn whitespace-nowrap px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300 transition flex items-center gap-1.5">
+          My Bookings
+          <span id="bookings-count-badge" class="px-1.5 py-0.5 text-[10px] rounded-full bg-slate-100 text-slate-600 font-semibold">0</span>
+        </button>
+        <button data-tab="validation" class="tab-btn whitespace-nowrap px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300 transition">
+          Validation Evidence
+        </button>
+        <button data-tab="assumptions" class="tab-btn whitespace-nowrap px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300 transition">
+          Assumptions & Decisions
+        </button>
+        <button data-tab="limitations" class="tab-btn whitespace-nowrap px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300 transition">
+          Limitations
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content Layout -->
+  <div class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <div id="main-grid" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Left Column: Active Tab View -->
+      <main id="content-column" class="lg:col-span-8 space-y-6">
+
+        <!-- TAB 1: SERVICES & BOOKING -->
+        <section id="tab-services" class="tab-panel animate-fade-in space-y-6">
+          <!-- Intro Banner -->
+          <div class="bg-gradient-to-r from-indigo-600 to-violet-600 rounded-2xl p-5 sm:p-6 text-white shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h2 class="text-lg sm:text-xl font-bold">Book Trusted Home Services</h2>
+              <p class="text-indigo-100 text-xs sm:text-sm mt-1">Select a service below and schedule a slot. All requests route through an in-memory REST Mock API with realistic latency.</p>
+            </div>
+            <button id="refresh-services-btn" type="button" class="self-start sm:self-center shrink-0 inline-flex items-center gap-1.5 bg-white/15 hover:bg-white/25 text-white text-xs font-medium px-3 py-2 rounded-lg transition backdrop-blur-sm">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+              </svg>
+              Reload Catalog
+            </button>
+          </div>
+
+          <!-- Services Catalog Grid -->
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-semibold text-slate-800 uppercase tracking-wider">Available Services <span class="text-slate-400 font-normal normal-case">(GET /api/services)</span></h3>
+              <span id="services-status" class="text-xs text-slate-500"></span>
+            </div>
+            <div id="services-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <!-- Populated dynamically via JS -->
+            </div>
+          </div>
+
+          <!-- Booking Form Card -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h3 class="text-base font-semibold text-slate-900">Schedule a Booking</h3>
+                <p class="text-xs text-slate-500">Submits to mock <code class="bg-slate-100 px-1.5 py-0.5 rounded font-mono text-indigo-600">POST /api/bookings</code> with conflict & format validation.</p>
+              </div>
+            </div>
+
+            <form id="booking-form" class="space-y-4" novalidate>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label for="service-select" class="block text-xs font-medium text-slate-700 mb-1">Service *</label>
+                  <select id="service-select" name="serviceId" required class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none transition">
+                    <option value="">Select a service...</option>
+                  </select>
+                  <p class="field-error text-[11px] text-rose-600 mt-1 hidden" data-for="serviceId"></p>
+                </div>
+
+                <div>
+                  <label for="customer-name" class="block text-xs font-medium text-slate-700 mb-1">Full Name *</label>
+                  <input type="text" id="customer-name" name="customerName" placeholder="e.g., Aarav Sharma" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none transition">
+                  <p class="field-error text-[11px] text-rose-600 mt-1 hidden" data-for="customerName"></p>
+                </div>
+
+                <div>
+                  <label for="customer-email" class="block text-xs font-medium text-slate-700 mb-1">Email Address *</label>
+                  <input type="email" id="customer-email" name="email" placeholder="aarav@example.com" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none transition">
+                  <p class="field-error text-[11px] text-rose-600 mt-1 hidden" data-for="email"></p>
+                </div>
+
+                <div>
+                  <label for="booking-date" class="block text-xs font-medium text-slate-700 mb-1">Preferred Date * (Future)</label>
+                  <input type="date" id="booking-date" name="date" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none transition">
+                  <p class="field-error text-[11px] text-rose-600 mt-1 hidden" data-for="date"></p>
+                </div>
+
+                <div>
+                  <label for="booking-slot" class="block text-xs font-medium text-slate-700 mb-1">Time Slot (IST) *</label>
+                  <select id="booking-slot" name="timeSlot" required class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none transition">
+                    <option value="">Choose a slot...</option>
+                    <option value="09:00 AM - 11:00 AM">09:00 AM - 11:00 AM</option>
+                    <option value="11:30 AM - 01:30 PM">11:30 AM - 01:30 PM</option>
+                    <option value="02:30 PM - 04:30 PM">02:30 PM - 04:30 PM</option>
+                    <option value="05:00 PM - 07:00 PM">05:00 PM - 07:00 PM</option>
+                  </select>
+                  <p class="field-error text-[11px] text-rose-600 mt-1 hidden" data-for="timeSlot"></p>
+                </div>
+
+                <div>
+                  <label for="customer-address" class="block text-xs font-medium text-slate-700 mb-1">Service Address *</label>
+                  <input type="text" id="customer-address" name="address" placeholder="Flat 402, MG Road, Akot" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none transition">
+                  <p class="field-error text-[11px] text-rose-600 mt-1 hidden" data-for="address"></p>
+                </div>
+              </div>
+
+              <!-- Form Level Error Alert -->
+              <div id="form-error-banner" class="hidden rounded-lg bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700 flex items-start gap-2">
+                <svg class="w-4 h-4 shrink-0 mt-0.5 text-rose-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+                <span id="form-error-text"></span>
+              </div>
+
+              <!-- Form Actions -->
+              <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+                <div class="text-xs text-slate-500">
+                  Estimated Total: <span id="estimated-price" class="font-semibold text-slate-900 text-sm">₹0</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button type="button" id="fill-demo-btn" class="px-3 py-2 rounded-lg text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 transition">
+                    Fill Demo Data
+                  </button>
+                  <button type="submit" id="submit-booking-btn" class="inline-flex items-center gap-2 px-5 py-2 rounded-lg text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 disabled:cursor-not-allowed transition shadow-sm">
+                    <span id="submit-btn-text">Confirm Booking</span>
+                    <svg id="submit-spinner" class="hidden w-4 h-4 animate-spin text-white" fill="none" viewBox="0 0 24 24">
+                      <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                      <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <!-- TAB 2: MY BOOKINGS -->
+        <section id="tab-bookings" class="tab-panel hidden animate-fade-in space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900">My Bookings</h2>
+              <p class="text-xs text-slate-500">Fetched via mock <code class="bg-slate-100 px-1.5 py-0.5 rounded font-mono text-indigo-600">GET /api/bookings</code>. Supports status updates (<code class="font-mono">PATCH</code>) and cancellation (<code class="font-mono">DELETE</code>).</p>
+            </div>
+            <button id="refresh-bookings-btn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition shadow-sm">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+              </svg>
+              Refresh
+            </button>
+          </div>
+
+          <div id="bookings-list" class="space-y-3">
+            <!-- Populated dynamically -->
+          </div>
+        </section>
+
+        <!-- TAB 3: VALIDATION EVIDENCE -->
+        <section id="tab-validation" class="tab-panel hidden animate-fade-in space-y-4">
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+            <div class="flex flex-wrap items-center justify-between gap-4 mb-5">
+              <div>
+                <h2 class="text-lg font-bold text-slate-900">Automated Validation Evidence</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Executes real end-to-end checks against the Mock API to verify business rules, conflict detection, and error handling.</p>
+              </div>
+              <button id="run-tests-btn" type="button" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm font-medium bg-emerald-600 hover:bg-emerald-700 text-white transition shadow-sm disabled:opacity-60">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+                <span id="run-tests-label">Run Automated Validation Tests</span>
+              </button>
+            </div>
+
+            <div id="test-summary" class="hidden mb-4 p-3 rounded-lg bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span class="font-medium text-slate-700">Last Run Summary: <span id="test-summary-text" class="font-bold"></span></span>
+              <span id="test-summary-time" class="text-slate-500 font-mono"></span>
+            </div>
+
+            <div id="test-results-list" class="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
+              <!-- Initial placeholder items -->
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 4: ASSUMPTIONS & DECISIONS -->
+        <section id="tab-assumptions" class="tab-panel hidden animate-fade-in space-y-4">
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-5">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900">Assumptions & Architectural Decisions</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Documented scope choices made for this simulated Service Booking application.</p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+                <h3 class="text-sm font-semibold text-slate-900 mb-1">1. In-Memory Mock API & Persistence</h3>
+                <p class="text-xs text-slate-600 leading-relaxed">Endpoints (<code class="font-mono text-indigo-600">GET</code>, <code class="font-mono text-indigo-600">POST</code>, <code class="font-mono text-indigo-600">PATCH</code>, <code class="font-mono text-indigo-600">DELETE</code>) are implemented using async JavaScript Promises backed by an in-memory store synced to <code class="font-mono">localStorage</code> so bookings persist across reloads.</p>
+              </div>
+              <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+                <h3 class="text-sm font-semibold text-slate-900 mb-1">2. Realistic Network Latency</h3>
+                <p class="text-xs text-slate-600 leading-relaxed">Every mock API call introduces a randomized delay between <strong>300ms and 600ms</strong> to faithfully test loading spinners, button disabling, and asynchronous state updates.</p>
+              </div>
+              <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+                <h3 class="text-sm font-semibold text-slate-900 mb-1">3. Locale, Currency & Timezone</h3>
+                <p class="text-xs text-slate-600 leading-relaxed">Pricing is displayed in Indian Rupees (<strong>INR / ₹</strong>) and appointment slots are formatted in <strong>IST</strong>. Dates are validated against the user's current local calendar date.</p>
+              </div>
+              <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+                <h3 class="text-sm font-semibold text-slate-900 mb-1">4. Double-Booking Conflict (409)</h3>
+                <p class="text-xs text-slate-600 leading-relaxed">A booking slot is uniquely keyed by <code class="font-mono">serviceId + date + timeSlot</code> for non-cancelled bookings. Duplicate attempts are rejected by the mock server with HTTP <code class="font-mono">409 Conflict</code>.</p>
+              </div>
+              <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 sm:col-span-2">
+                <h3 class="text-sm font-semibold text-slate-900 mb-1">5. Supplied / Synthetic Data Only</h3>
+                <p class="text-xs text-slate-600 leading-relaxed">All service definitions, ratings, pricing, and initial sample booking records are synthetic placeholder inputs. No external copyrighted imagery, third-party APIs, or real customer PII are used.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 5: LIMITATIONS -->
+        <section id="tab-limitations" class="tab-panel hidden animate-fade-in space-y-4">
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-5">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900">Limitations & Next Steps</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Known constraints of this client-side simulation and recommended production upgrades.</p>
+            </div>
+
+            <div class="space-y-3">
+              <div class="flex items-start gap-3 p-3.5 rounded-xl bg-amber-50/60 border border-amber-200/80">
+                <span class="w-6 h-6 shrink-0 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center text-xs font-bold">!</span>
+                <div>
+                  <h3 class="text-sm font-semibold text-slate-900">No Real Backend or Shared Database</h3>
+                  <p class="text-xs text-slate-600 mt-0.5">Data is stored per-browser only. Bookings made on one device will not appear on another, and clearing browser storage resets the state.</p>
+                </div>
+              </div>
+
+              <div class="flex items-start gap-3 p-3.5 rounded-xl bg-amber-50/60 border border-amber-200/80">
+                <span class="w-6 h-6 shrink-0 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center text-xs font-bold">!</span>
+                <div>
+                  <h3 class="text-sm font-semibold text-slate-900">No Authentication or Authorization</h3>
+                  <p class="text-xs text-slate-600 mt-0.5">Operates as a single-user session without JWT tokens, OAuth, or role-based access control (Customer vs. Technician vs. Admin).</p>
+                </div>
+              </div>
+
+              <div class="flex items-start gap-3 p-3.5 rounded-xl bg-amber-50/60 border border-amber-200/80">
+                <span class="w-6 h-6 shrink-0 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center text-xs font-bold">!</span>
+                <div>
+                  <h3 class="text-sm font-semibold text-slate-900">No Payment Gateway or Notifications</h3>
+                  <p class="text-xs text-slate-600 mt-0.5">Bookings are immediately marked as <code class="font-mono">CONFIRMED</code> without charging a card/UPI or dispatching email/SMS reminders.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="pt-4 border-t border-slate-100">
+              <h3 class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Recommended Production Next Steps</h3>
+              <ul class="list-disc list-inside text-xs text-slate-700 space-y-1.5">
+                <li>Replace <code class="font-mono">MockAPI</code> methods with <code class="font-mono">fetch()</code> calls to a Node/FastAPI/Go backend backed by PostgreSQL.</li>
+                <li>Add row-level unique constraints for <code class="font-mono">(service_id, booking_date, time_slot)</code> to prevent race conditions.</li>
+                <li>Integrate Razorpay/Stripe webhooks for payment verification and SendGrid/Twilio for booking confirmations.</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+      </main>
+
+      <!-- Right Column: Interactive Mock API Console / Inspector -->
+      <aside id="api-console-panel" class="lg:col-span-4 bg-slate-900 text-slate-100 rounded-2xl border border-slate-800 shadow-lg flex flex-col overflow-hidden sticky top-28 max-h-[calc(100vh-8.5rem)]">
+        <!-- Console Header -->
+        <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between bg-slate-950/60">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            <h3 class="text-xs font-semibold tracking-wide text-slate-200 uppercase">Mock API Inspector</h3>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="clear-logs-btn" type="button" class="text-[11px] text-slate-400 hover:text-white px-2 py-0.5 rounded hover:bg-slate-800 transition">Clear</button>
+          </div>
+        </div>
+
+        <!-- Console Filter/Info Bar -->
+        <div class="px-4 py-2 bg-slate-900 border-b border-slate-800 text-[11px] text-slate-400 flex items-center justify-between">
+          <span>Base URL: <code class="text-indigo-400 font-mono">/api</code></span>
+          <span id="console-error-indicator" class="hidden text-rose-400 font-medium">● 500 Mode Active</span>
+        </div>
+
+        <!-- Logs Container -->
+        <div id="api-logs-container" class="flex-1 overflow-y-auto p-3 space-y-2.5 font-mono text-[11px]">
+          <div class="text-slate-500 text-center py-8 font-sans text-xs">
+            No API requests recorded yet.
+          </div>
+        </div>
+      </aside>
+
+    </div>
+  </div>
+
+  <!-- Reschedule Modal (No alert/confirm used) -->
+  <div id="reschedule-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-md w-full p-5 animate-fade-in">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-base font-bold text-slate-900">Reschedule Booking</h3>
+        <button id="close-modal-btn" type="button" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <p class="text-xs text-slate-500 mb-4">Updates booking via mock <code class="font-mono text-indigo-600">PATCH /api/bookings/:id</code>.</p>
+      <form id="reschedule-form" class="space-y-3">
+        <input type="hidden" id="reschedule-booking-id" />
+        <div>
+          <label for="reschedule-date" class="block text-xs font-medium text-slate-700 mb-1">New Date</label>
+          <input type="date" id="reschedule-date" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none">
+        </div>
+        <div>
+          <label for="reschedule-slot" class="block text-xs font-medium text-slate-700 mb-1">New Time Slot</label>
+          <select id="reschedule-slot" required class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none">
+            <option value="09:00 AM - 11:00 AM">09:00 AM - 11:00 AM</option>
+            <option value="11:30 AM - 01:30 PM">11:30 AM - 01:30 PM</option>
+            <option value="02:30 PM - 04:30 PM">02:30 PM - 04:30 PM</option>
+            <option value="05:00 PM - 07:00 PM">05:00 PM - 07:00 PM</option>
+          </select>
+        </div>
+        <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+          <button type="button" id="cancel-modal-btn" class="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 transition">Cancel</button>
+          <button type="submit" class="px-4 py-1.5 rounded-lg text-xs font-medium text-white bg-indigo-600 hover:bg-indigo-700 transition">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Application Script -->
+  <script>
+    /**
+     * =========================================================================
+     * 1. SUPPLIED / SYNTHETIC DATA & IN-MEMORY STORE
+     * =========================================================================
+     */
+    const STORAGE_KEY = 'swiftbook_mock_bookings_v1';
+
+    const SERVICES_CATALOG = [
+      {
+        id: 'srv-clean',
+        name: 'Deep Home Cleaning',
+        category: 'Cleaning',
+        price: 1499,
+        duration: '3 hrs',
+        rating: 4.8,
+        reviews: 312,
+        description: 'Comprehensive floor, kitchen, bathroom, and dusting service.'
+      },
+      {
+        id: 'srv-ac',
+        name: 'AC Service & Repair',
+        category: 'Appliances',
+        price: 699,
+        duration: '1.5 hrs',
+        rating: 4.7,
+        reviews: 248,
+        description: 'Filter cleaning, cooling check, gas pressure inspection & tune-up.'
+      },
+      {
+        id: 'srv-plumb',
+        name: 'Plumbing Inspection & Fix',
+        category: 'Maintenance',
+        price: 499,
+        duration: '1 hr',
+        rating: 4.6,
+        reviews: 185,
+        description: 'Leak detection, tap/pipe repair, and drainage blockage clearing.'
+      },
+      {
+        id: 'srv-elec',
+        name: 'Electrical Safety Check',
+        category: 'Electrical',
+        price: 599,
+        duration: '1 hr',
+        rating: 4.9,
+        reviews: 204,
+        description: 'MCB panel check, earthing test, and faulty switch/socket repair.'
+      },
+      {
+        id: 'srv-setup',
+        name: 'Appliance Setup & Demo',
+        category: 'Appliances',
+        price: 899,
+        duration: '1.5 hrs',
+        rating: 4.8,
+        reviews: 140,
+        description: 'Installation of washing machine, TV wall mount, or water purifier.'
+      }
+    ];
+
+    // Helper: Get future date string YYYY-MM-DD
+    function getFutureDate(daysAhead = 2) {
+      const d = new Date();
+      d.setDate(d.getDate() + daysAhead);
+      return d.toISOString().split('T')[0];
+    }
+
+    function loadInitialBookings() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {
+        console.warn('localStorage unavailable, falling back to memory.');
+      }
+      return [
+        {
+          id: 'BK-1001',
+          serviceId: 'srv-ac',
+          serviceName: 'AC Service & Repair',
+          price: 699,
+          customerName: 'Rohan Deshmukh',
+          email: 'rohan.d@example.com',
+          date: getFutureDate(2),
+          timeSlot: '09:00 AM - 11:00 AM',
+          address: '14 Civil Lines, Akot, MH',
+          status: 'CONFIRMED',
+          createdAt: new Date().toISOString()
+        }
+      ];
+    }
+
+    let bookingsDB = loadInitialBookings();
+
+    function saveBookings() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(bookingsDB));
+      } catch (e) {
+        // Ignore quota errors
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 2. MOCK API LAYER (Async Promises + Latency + Error Toggle + Logging)
+     * =========================================================================
+     */
+    const apiLogs = [];
+    let simulateError500 = false;
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    function randomLatency() {
+      return Math.floor(Math.random() * 300) + 300; // 300ms - 600ms
+    }
+
+    function logApiCall({ method, endpoint, status, latency, requestPayload, responsePayload }) {
+      const entry = {
+        id: Date.now() + Math.random(),
+        timestamp: new Date().toLocaleTimeString('en-IN', { hour12: false }),
+        method,
+        endpoint,
+        status,
+        latency,
+        requestPayload,
+        responsePayload
+      };
+      apiLogs.unshift(entry);
+      if (apiLogs.length > 50) apiLogs.pop();
+      renderApiLogs();
+    }
+
+    function executeMockRequest(method, endpoint, requestPayload, handler) {
+      return new Promise((resolve, reject) => {
+        const latency = randomLatency();
+        setTimeout(() => {
+          if (simulateError500) {
+            const errorResponse = {
+              error: 'Internal Server Error',
+              message: 'Simulated 500 error is enabled. Toggle it off in the header to resume normal operations.'
+            };
+            logApiCall({ method, endpoint, status: 500, latency, requestPayload, responsePayload: errorResponse });
+            reject({ status: 500, data: errorResponse });
+            return;
+          }
+
+          try {
+            const result = handler();
+            logApiCall({
+              method,
+              endpoint,
+              status: result.status,
+              latency,
+              requestPayload,
+              responsePayload: result.data
+            });
+            if (result.status >= 400) {
+              reject(result);
+            } else {
+              resolve(result);
+            }
+          } catch (err) {
+            const errorResponse = { error: 'Unexpected Mock Error', message: err.message };
+            logApiCall({ method, endpoint, status: 500, latency, requestPayload, responsePayload: errorResponse });
+            reject({ status: 500, data: errorResponse });
+          }
+        }, latency);
+      });
+    }
+
+    const MockAPI = {
+      getServices() {
+        return executeMockRequest('GET', '/api/services', null, () => ({
+          status: 200,
+          data: { count: SERVICES_CATALOG.length, services: SERVICES_CATALOG }
+        }));
+      },
+
+      getBookings() {
+        return executeMockRequest('GET', '/api/bookings', null, () => ({
+          status: 200,
+          data: { count: bookingsDB.length, bookings: [...bookingsDB].reverse() }
+        }));
+      },
+
+      createBooking(payload) {
+        return executeMockRequest('POST', '/api/bookings', payload, () => {
+          // Server-side validation
+          if (!payload.serviceId || !payload.customerName || !payload.email || !payload.date || !payload.timeSlot || !payload.address) {
+            return { status: 400, data: { error: 'Validation Error', message: 'All fields are required.' } };
+          }
+          if (!emailRegex.test(payload.email)) {
+            return { status: 400, data: { error: 'Validation Error', message: 'Invalid email address format.' } };
+          }
+          const today = new Date().toISOString().split('T')[0];
+          if (payload.date <= today) {
+            return { status: 400, data: { error: 'Validation Error', message: 'Booking date must be in the future.' } };
+          }
+          const service = SERVICES_CATALOG.find(s => s.id === payload.serviceId);
+          if (!service) {
+            return { status: 404, data: { error: 'Not Found', message: 'Selected service does not exist.' } };
+          }
+
+          // Conflict check (409)
+          const conflict = bookingsDB.find(
+            b => b.status !== 'CANCELLED' &&
+                 b.serviceId === payload.serviceId &&
+                 b.date === payload.date &&
+                 b.timeSlot === payload.timeSlot
+          );
+          if (conflict) {
+            return {
+              status: 409,
+              data: {
+                error: 'Slot Conflict',
+                message: `The slot ${payload.timeSlot} on ${payload.date} for ${service.name} is already booked (${conflict.id}).`
+              }
+            };
+          }
+
+          const newBooking = {
+            id: `BK-${Math.floor(1000 + Math.random() * 9000)}`,
+            serviceId: service.id,
+            serviceName: service.name,
+            price: service.price,
+            customerName: payload.customerName.trim(),
+            email: payload.email.trim(),
+            date: payload.date,
+            timeSlot: payload.timeSlot,
+            address: payload.address.trim(),
+            status: 'CONFIRMED',
+            createdAt: new Date().toISOString()
+          };
+          bookingsDB.push(newBooking);
+          saveBookings();
+          return { status: 201, data: { message: 'Booking confirmed successfully', booking: newBooking } };
+        });
+      },
+
+      updateBooking(id, patch) {
+        return executeMockRequest('PATCH', `/api/bookings/${id}`, patch, () => {
+          const booking = bookingsDB.find(b => b.id === id);
+          if (!booking) {
+            return { status: 404, data: { error: 'Not Found', message: `Booking ${id} not found.` } };
+          }
+          if (patch.date && patch.timeSlot) {
+            const conflict = bookingsDB.find(
+              b => b.id !== id &&
+                   b.status !== 'CANCELLED' &&
+                   b.serviceId === booking.serviceId &&
+                   b.date === patch.date &&
+                   b.timeSlot === patch.timeSlot
+            );
+            if (conflict) {
+              return { status: 409, data: { error: 'Slot Conflict', message: 'Target slot is already occupied.' } };
+            }
+            booking.date = patch.date;
+            booking.timeSlot = patch.timeSlot;
+            booking.status = 'RESCHEDULED';
+          }
+          if (patch.status) {
+            booking.status = patch.status;
+          }
+          saveBookings();
+          return { status: 200, data: { message: 'Booking updated', booking } };
+        });
+      },
+
+      deleteBooking(id) {
+        return executeMockRequest('DELETE', `/api/bookings/${id}`, null, () => {
+          const index = bookingsDB.findIndex(b => b.id === id);
+          if (index === -1) {
+            return { status: 404, data: { error: 'Not Found', message: `Booking ${id} not found.` } };
+          }
+          const [removed] = bookingsDB.splice(index, 1);
+          saveBookings();
+          return { status: 200, data: { message: 'Booking cancelled and removed', deletedId: removed.id } };
+        });
+      }
+    };
+
+    /**
+     * =========================================================================
+     * 3. UI HELPERS (Toasts, API Console, Tabs)
+     * =========================================================================
+     */
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-emerald-600 text-white border-emerald-700',
+        error: 'bg-rose-600 text-white border-rose-700',
+        info: 'bg-slate-900 text-white border-slate-700'
+      };
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto rounded-xl border px-4 py-3 text-xs font-medium shadow-lg animate-fade-in flex items-center justify-between gap-3 ${colors[type] || colors.info}`;
+      toast.innerHTML = `<span>${message}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => toast.remove(), 250);
+      }, 3200);
+    }
+
+    function renderApiLogs() {
+      const container = document.getElementById('api-logs-container');
+      document.getElementById('console-count-badge').textContent = apiLogs.length;
+
+      if (apiLogs.length === 0) {
+        container.innerHTML = `<div class="text-slate-500 text-center py-8 font-sans text-xs">No API requests recorded yet.</div>`;
+        return;
+      }
+
+      const methodColors = {
+        GET: 'bg-sky-500/20 text-sky-300 border-sky-500/30',
+        POST: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30',
+        PATCH: 'bg-amber-500/20 text-amber-300 border-amber-500/30',
+        DELETE: 'bg-rose-500/20 text-rose-300 border-rose-500/30'
+      };
+
+      container.innerHTML = apiLogs.map(log => {
+        const isOk = log.status >= 200 && log.status < 300;
+        const statusColor = isOk ? 'text-emerald-400' : 'text-rose-400';
+        const mStyle = methodColors[log.method] || 'bg-slate-700 text-slate-200';
+        return `
+          <details class="group bg-slate-950/70 border border-slate-800 rounded-lg overflow-hidden">
+            <summary class="cursor-pointer px-2.5 py-2 flex items-center justify-between gap-2 hover:bg-slate-800/50 transition list-none">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="px-1.5 py-0.5 rounded border text-[9px] font-bold shrink-0 ${mStyle}">${log.method}</span>
+                <span class="text-slate-200 truncate">${log.endpoint}</span>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="font-bold ${statusColor}">${log.status}</span>
+                <span class="text-slate-500 text-[10px]">${log.latency}ms</span>
+              </div>
+            </summary>
+            <div class="px-2.5 py-2 border-t border-slate-800 space-y-2 bg-slate-950 text-[10px]">
+              <div class="text-slate-500">Time: ${log.timestamp}</div>
+              ${log.requestPayload ? `
+                <div>
+                  <div class="text-indigo-400 mb-0.5">Request Payload:</div>
+                  <pre class="text-slate-300 overflow-x-auto bg-slate-900 p-1.5 rounded">${JSON.stringify(log.requestPayload, null, 2)}</pre>
+                </div>` : ''}
+              <div>
+                <div class="text-emerald-400 mb-0.5">Response JSON:</div>
+                <pre class="text-slate-300 overflow-x-auto bg-slate-900 p-1.5 rounded max-h-40">${JSON.stringify(log.responsePayload, null, 2)}</pre>
+              </div>
+            </div>
+          </details>
+        `;
+      }).join('');
+    }
+
+    /**
+     * =========================================================================
+     * 4. SERVICES & BOOKING RENDERING
+     * =========================================================================
+     */
+    let loadedServices = [];
+
+    async function fetchAndRenderServices() {
+      const grid = document.getElementById('services-grid');
+      const statusEl = document.getElementById('services-status');
+      const select = document.getElementById('service-select');
+
+      statusEl.textContent = 'Loading...';
+      grid.innerHTML = Array(4).fill(0).map(() => `
+        <div class="h-32 rounded-xl bg-white border border-slate-200 p-4 animate-pulse space-y-3">
+          <div class="h-4 w-2/3 bg-slate-200 rounded"></div>
+          <div class="h-3 w-full bg-slate-100 rounded"></div>
+          <div class="h-3 w-1/3 bg-slate-100 rounded"></div>
+        </div>
+      `).join('');
+
+      try {
+        const res = await MockAPI.getServices();
+        loadedServices = res.data.services;
+        statusEl.textContent = `${loadedServices.length} services available`;
+
+        // Populate select dropdown
+        const currentVal = select.value;
+        select.innerHTML = `<option value="">Select a service...</option>` +
+          loadedServices.map(s => `<option value="${s.id}" data-price="${s.price}">${s.name} — ₹${s.price} (${s.duration})</option>`).join('');
+        if (currentVal) select.value = currentVal;
+
+        // Render service cards
+        grid.innerHTML = loadedServices.map(s => `
+          <div class="bg-white rounded-xl border border-slate-200 p-4 hover:border-indigo-400 hover:shadow-md transition flex flex-col justify-between gap-3">
+            <div>
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <span class="text-[10px] font-semibold uppercase tracking-wider text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full">${s.category}</span>
+                  <h4 class="text-sm font-bold text-slate-900 mt-1.5">${s.name}</h4>
+                </div>
+                <span class="text-sm font-bold text-slate-900">₹${s.price}</span>
+              </div>
+              <p class="text-xs text-slate-500 mt-1.5 leading-relaxed">${s.description}</p>
+            </div>
+            <div class="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
+              <div class="flex items-center gap-2 text-slate-600">
+                <span class="inline-flex items-center gap-0.5 font-medium text-amber-600">★ ${s.rating}</span>
+                <span class="text-slate-400">(${s.reviews})</span>
+                <span class="text-slate-300">•</span>
+                <span>${s.duration}</span>
+              </div>
+              <button type="button" onclick="selectServiceForBooking('${s.id}')" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800 transition">
+                Select →
+              </button>
+            </div>
+          </div>
+        `).join('');
+      } catch (err) {
+        statusEl.textContent = 'Failed to load';
+        grid.innerHTML = `
+          <div class="sm:col-span-2 rounded-xl bg-rose-50 border border-rose-200 p-5 text-center">
+            <p class="text-sm font-semibold text-rose-700">HTTP ${err.status}: ${err.data.error}</p>
+            <p class="text-xs text-rose-600 mt-1">${err.data.message}</p>
+          </div>
+        `;
+        showToast(`Failed to fetch services (${err.status})`, 'error');
+      }
+    }
+
+    window.selectServiceForBooking = function(serviceId) {
+      const select = document.getElementById('service-select');
+      select.value = serviceId;
+      select.dispatchEvent(new Event('change'));
+      document.getElementById('booking-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
+
+    /**
+     * =========================================================================
+     * 5. MY BOOKINGS RENDERING & ACTIONS
+     * =========================================================================
+     */
+    async function fetchAndRenderBookings() {
+      const container = document.getElementById('bookings-list');
+      container.innerHTML = `<div class="bg-white rounded-xl border border-slate-200 p-6 text-center text-xs text-slate-500 animate-pulse">Fetching bookings...</div>`;
+
+      try {
+        const res = await MockAPI.getBookings();
+        const bookings = res.data.bookings;
+        document.getElementById('bookings-count-badge').textContent = bookings.length;
+
+        if (bookings.length === 0) {
+          container.innerHTML = `
+            <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center">
+              <p class="text-sm font-semibold text-slate-700">No bookings yet</p>
+              <p class="text-xs text-slate-500 mt-1">Head over to Services & Book to schedule your first appointment.</p>
+            </div>
+          `;
+          return;
+        }
+
+        const badgeStyles = {
+          CONFIRMED: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+          RESCHEDULED: 'bg-amber-50 text-amber-700 border-amber-200',
+          CANCELLED: 'bg-rose-50 text-rose-700 border-rose-200'
+        };
+
+        container.innerHTML = bookings.map(b => `
+          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-mono text-xs font-bold text-indigo-600">${b.id}</span>
+                <h4 class="text-sm font-bold text-slate-900">${b.serviceName}</h4>
+                <span class="px-2 py-0.5 text-[10px] font-semibold border rounded-full ${badgeStyles[b.status] || 'bg-slate-100 text-slate-600'}">${b.status}</span>
+              </div>
+              <p class="text-xs text-slate-600"><strong>${b.customerName}</strong> (${b.email}) • ${b.address}</p>
+              <p class="text-xs text-slate-500">Scheduled: <strong class="text-slate-700">${b.date}</strong> at <strong class="text-slate-700">${b.timeSlot}</strong> • ₹${b.price}</p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button type="button" onclick="openRescheduleModal('${b.id}', '${b.date}', '${b.timeSlot}')" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+                Reschedule
+              </button>
+              <button type="button" onclick="cancelBooking('${b.id}')" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition">
+                Cancel
+              </button>
+            </div>
+          </div>
+        `).join('');
+      } catch (err) {
+        container.innerHTML = `
+          <div class="rounded-xl bg-rose-50 border border-rose-200 p-5 text-center">
+            <p class="text-sm font-semibold text-rose-700">HTTP ${err.status}: ${err.data.error}</p>
+            <p class="text-xs text-rose-600 mt-1">${err.data.message}</p>
+          </div>
+        `;
+      }
+    }
+
+    window.cancelBooking = async function(id) {
+      try {
+        await MockAPI.deleteBooking(id);
+        showToast(`Booking ${id} cancelled.`, 'success');
+        fetchAndRenderBookings();
+      } catch (err) {
+        showToast(`Cancel failed (${err.status}): ${err.data.message}`, 'error');
+      }
+    };
+
+    window.openRescheduleModal = function(id, date, slot) {
+      document.getElementById('reschedule-booking-id').value = id;
+      document.getElementById('reschedule-date').value = date;
+      document.getElementById('reschedule-slot').value = slot;
+      const modal = document.getElementById('reschedule-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    };
+
+    function closeRescheduleModal() {
+      const modal = document.getElementById('reschedule-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    /**
+     * =========================================================================
+     * 6. AUTOMATED VALIDATION TEST RUNNER
+     * =========================================================================
+     */
+    const INITIAL_TESTS = [
+      { id: 't1', name: 'Valid Booking Creation (POST 201)', desc: 'Creates a valid synthetic booking and confirms HTTP 201 response.' },
+      { id: 't2', name: 'Invalid Email Rejection (POST 400)', desc: 'Submits malformed email and verifies mock server returns 400.' },
+      { id: 't3', name: 'Double-Booking Conflict Check (POST 409)', desc: 'Attempts duplicate service+date+slot and verifies 409 Conflict.' },
+      { id: 't4', name: 'Cancellation Flow (DELETE 200)', desc: 'Cancels the test booking created in Test 1 and cleans up DB.' },
+      { id: 't5', name: 'Simulated 500 Error Handling', desc: 'Temporarily enables 500 mode and verifies API rejects with status 500.' }
+    ];
+
+    function renderInitialTests() {
+      const list = document.getElementById('test-results-list');
+      list.innerHTML = INITIAL_TESTS.map(t => `
+        <div id="test-row-${t.id}" class="p-3.5 flex items-center justify-between gap-3 bg-white">
+          <div>
+            <p class="text-xs sm:text-sm font-semibold text-slate-800">${t.name}</p>
+            <p class="text-[11px] text-slate-500">${t.desc}</p>
+          </div>
+          <span class="test-badge px-2.5 py-1 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-500 shrink-0">PENDING</span>
+        </div>
+      `).join('');
+    }
+
+    async function runValidationTests() {
+      const btn = document.getElementById('run-tests-btn');
+      const label = document.getElementById('run-tests-label');
+      btn.disabled = true;
+      label.textContent = 'Running Tests...';
+      renderInitialTests();
+
+      const prevErrorMode = simulateError500;
+      simulateError500 = false;
+
+      let passed = 0;
+      let createdTestBookingId = null;
+      const testDate = getFutureDate(14);
+      const testSlot = '05:00 PM - 07:00 PM';
+
+      function setBadge(id, ok, detail) {
+        const row = document.getElementById(`test-row-${id}`);
+        const badge = row.querySelector('.test-badge');
+        if (ok) {
+          passed++;
+          badge.className = 'test-badge px-2.5 py-1 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-700 shrink-0';
+          badge.textContent = `PASS (${detail})`;
+        } else {
+          badge.className = 'test-badge px-2.5 py-1 rounded-full text-[10px] font-semibold bg-rose-100 text-rose-700 shrink-0';
+          badge.textContent = `FAIL (${detail})`;
+        }
+      }
+
+      // Test 1: Valid booking
+      try {
+        const res = await MockAPI.createBooking({
+          serviceId: 'srv-clean',
+          customerName: 'Automated Test User',
+          email: 'qa.runner@example.com',
+          date: testDate,
+          timeSlot: testSlot,
+          address: 'Test Suite Address'
+        });
+        createdTestBookingId = res.data.booking.id;
+        setBadge('t1', res.status === 201, '201');
+      } catch (e) {
+        setBadge('t1', false, String(e.status || 'ERR'));
+      }
+
+      // Test 2: Invalid email
+      try {
+        await MockAPI.createBooking({
+          serviceId: 'srv-clean',
+          customerName: 'Bad Email',
+          email: 'not-an-email',
+          date: testDate,
+          timeSlot: '09:00 AM - 11:00 AM',
+          address: 'Test'
+        });
+        setBadge('t2', false, '201');
+      } catch (e) {
+        setBadge('t2', e.status === 400, `${e.status}`);
+      }
+
+      // Test 3: Double-booking conflict
+      try {
+        await MockAPI.createBooking({
+          serviceId: 'srv-clean',
+          customerName: 'Duplicate User',
+          email: 'dup@example.com',
+          date: testDate,
+          timeSlot: testSlot,
+          address: 'Test'
+        });
+        setBadge('t3', false, '201');
+      } catch (e) {
+        setBadge('t3', e.status === 409, `${e.status}`);
+      }
+
+      // Test 4: Delete test booking
+      if (createdTestBookingId) {
+        try {
+          const res = await MockAPI.deleteBooking(createdTestBookingId);
+          setBadge('t4', res.status === 200, '200');
+        } catch (e) {
+          setBadge('t4', false, `${e.status}`);
+        }
+      } else {
+        setBadge('t4', false, 'NO_ID');
+      }
+
+      // Test 5: Simulated 500 error
+      simulateError500 = true;
+      try {
+        await MockAPI.getServices();
+        setBadge('t5', false, '200');
+      } catch (e) {
+        setBadge('t5', e.status === 500, `${e.status}`);
+      }
+      simulateError500 = prevErrorMode;
+
+      const summary = document.getElementById('test-summary');
+      summary.classList.remove('hidden');
+      document.getElementById('test-summary-text').textContent = `${passed} / 5 Passed`;
+      document.getElementById('test-summary-time').textContent = new Date().toLocaleTimeString('en-IN');
+
+      btn.disabled = false;
+      label.textContent = 'Run Automated Validation Tests';
+      showToast(`Validation suite finished: ${passed}/5 passed`, passed === 5 ? 'success' : 'error');
+      fetchAndRenderBookings();
+    }
+
+    /**
+     * =========================================================================
+     * 7. EVENT LISTENERS & INITIALIZATION
+     * =========================================================================
+     */
+    document.addEventListener('DOMContentLoaded', () => {
+      // Set min date for booking input to tomorrow
+      document.getElementById('booking-date').min = getFutureDate(1);
+      document.getElementById('reschedule-date').min = getFutureDate(1);
+
+      // Tabs switching
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.tab;
+          document.querySelectorAll('.tab-btn').forEach(b => {
+            b.classList.remove('border-indigo-600', 'text-indigo-600');
+            b.classList.add('border-transparent', 'text-slate-500');
+          });
+          btn.classList.add('border-indigo-600', 'text-indigo-600');
+          btn.classList.remove('border-transparent', 'text-slate-500');
+
+          document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+          document.getElementById(`tab-${target}`).classList.remove('hidden');
+        });
+      });
+
+      // Simulate 500 toggle
+      document.getElementById('simulate-error-toggle').addEventListener('change', (e) => {
+        simulateError500 = e.target.checked;
+        document.getElementById('console-error-indicator').classList.toggle('hidden', !simulateError500);
+        showToast(simulateError500 ? 'Simulated 500 Error Mode ON' : 'Simulated 500 Error Mode OFF', simulateError500 ? 'error' : 'info');
+      });
+
+      // Console toggle
+      document.getElementById('toggle-console-btn').addEventListener('click', () => {
+        const panel = document.getElementById('api-console-panel');
+        const mainCol = document.getElementById('content-column');
+        panel.classList.toggle('hidden');
+        if (panel.classList.contains('hidden')) {
+          mainCol.classList.remove('lg:col-span-8');
+          mainCol.classList.add('lg:col-span-12');
+        } else {
+          mainCol.classList.remove('lg:col-span-12');
+          mainCol.classList.add('lg:col-span-8');
+        }
+      });
+
+      document.getElementById('clear-logs-btn').addEventListener('click', () => {
+        apiLogs.length = 0;
+        renderApiLogs();
+      });
+
+      // Price preview on service select
+      document.getElementById('service-select').addEventListener('change', (e) => {
+        const opt = e.target.selectedOptions[0];
+        const price = opt ? opt.dataset.price : 0;
+        document.getElementById('estimated-price').textContent = price ? `₹${price}` : '₹0';
+      });
+
+      // Fill demo data
+      document.getElementById('fill-demo-btn').addEventListener('click', () => {
+        document.getElementById('service-select').value = 'srv-clean';
+        document.getElementById('service-select').dispatchEvent(new Event('change'));
+        document.getElementById('customer-name').value = 'Priya Kulkarni';
+        document.getElementById('customer-email').value = 'priya.k@example.com';
+        document.getElementById('booking-date').value = getFutureDate(3);
+        document.getElementById('booking-slot').value = '11:30 AM - 01:30 PM';
+        document.getElementById('customer-address').value = '22 Gandhi Chowk, Akot, MH';
+      });
+
+      // Booking form submit
+      document.getElementById('booking-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const form = e.target;
+        const errBanner = document.getElementById('form-error-banner');
+        const errText = document.getElementById('form-error-text');
+        errBanner.classList.add('hidden');
+        document.querySelectorAll('.field-error').forEach(el => { el.classList.add('hidden'); el.textContent = ''; });
+
+        const payload = {
+          serviceId: form.serviceId.value,
+          customerName: form.customerName.value.trim(),
+          email: form.email.value.trim(),
+          date: form.date.value,
+          timeSlot: form.timeSlot.value,
+          address: form.address.value.trim()
+        };
+
+        // Light client-side validation
+        let hasError = false;
+        if (!payload.serviceId) { showFieldErr('serviceId', 'Please select a service.'); hasError = true; }
+        if (!payload.customerName) { showFieldErr('customerName', 'Name is required.'); hasError = true; }
+        if (!emailRegex.test(payload.email)) { showFieldErr('email', 'Enter a valid email address.'); hasError = true; }
+        if (!payload.date || payload.date <= new Date().toISOString().split('T')[0]) { showFieldErr('date', 'Pick a future date.'); hasError = true; }
+        if (!payload.timeSlot) { showFieldErr('timeSlot', 'Select a time slot.'); hasError = true; }
+        if (!payload.address) { showFieldErr('address', 'Address is required.'); hasError = true; }
+        if (hasError) return;
+
+        const submitBtn = document.getElementById('submit-booking-btn');
+        const spinner = document.getElementById('submit-spinner');
+        const btnText = document.getElementById('submit-btn-text');
+        submitBtn.disabled = true;
+        spinner.classList.remove('hidden');
+        btnText.textContent = 'Submitting...';
+
+        try {
+          const res = await MockAPI.createBooking(payload);
+          showToast(`Booking ${res.data.booking.id} confirmed!`, 'success');
+          form.reset();
+          document.getElementById('estimated-price').textContent = '₹0';
+          fetchAndRenderBookings();
+        } catch (err) {
+          errBanner.classList.remove('hidden');
+          errText.textContent = `HTTP ${err.status}: ${err.data.message}`;
+          showToast(`Booking failed (${err.status})`, 'error');
+        } finally {
+          submitBtn.disabled = false;
+          spinner.classList.add('hidden');
+          btnText.textContent = 'Confirm Booking';
+        }
+      });
+
+      function showFieldErr(name, msg) {
+        const el = document.querySelector(`.field-error[data-for="${name}"]`);
+        if (el) { el.textContent = msg; el.classList.remove('hidden'); }
+      }
+
+      // Reschedule modal listeners
+      document.getElementById('close-modal-btn').addEventListener('click', closeRescheduleModal);
+      document.getElementById('cancel-modal-btn').addEventListener('click', closeRescheduleModal);
+      document.getElementById('reschedule-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const id = document.getElementById('reschedule-booking-id').value;
+        const date = document.getElementById('reschedule-date').value;
+        const timeSlot = document.getElementById('reschedule-slot').value;
+        try {
+          await MockAPI.updateBooking(id, { date, timeSlot });
+          showToast(`Booking ${id} rescheduled.`, 'success');
+          closeRescheduleModal();
+          fetchAndRenderBookings();
+        } catch (err) {
+          showToast(`Reschedule failed (${err.status}): ${err.data.message}`, 'error');
+        }
+      });
+
+      // Refresh & test runner buttons
+      document.getElementById('refresh-services-btn').addEventListener('click', fetchAndRenderServices);
+      document.getElementById('refresh-bookings-btn').addEventListener('click', fetchAndRenderBookings);
+      document.getElementById('run-tests-btn').addEventListener('click', runValidationTests);
+
+      // Initial load
+      renderInitialTests();
+      fetchAndRenderServices();
+      fetchAndRenderBookings();
+    });
+  </script>
+</body>
+</html>
